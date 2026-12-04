@@ -2658,8 +2658,8 @@
     const radius = enemy.radius;
     const phase = state.visualTime * (enemy.type === 'fast' ? 11 : 7) + enemy.id * 1.7;
     const squash = 1 + Math.sin(phase) * (enemy.type === 'boss' ? .025 : .055);
-    const segment = Math.min(enemy.segment, path.length - 2);
-    const direction = Math.atan2(path[segment + 1].y - path[segment].y, path[segment + 1].x - path[segment].x);
+    const exit = path[path.length - 1];
+    const direction = Math.atan2(exit.y - enemy.y, exit.x - enemy.x);
     ctx.save();
     ctx.translate(enemy.x, enemy.y);
     ctx.fillStyle = '#171a1c88';
