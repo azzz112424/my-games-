@@ -615,12 +615,17 @@
       const step = projectile.speed * dt;
       if (distance <= step + target.radius) {
         addParticles(target.x, target.y, projectile.color, 6, .7);
-        if (projectile.element === 'fire') {
-          state.effects.push({
-            x: target.x, y: target.y, radius: 17, life: .24, maxLife: .24,
-            color: '#ffb54e', kind: 'fireImpact'
-          });
-        }
+        const impactKinds = {
+          fire: ['fireImpact', 19, .3],
+          water: ['waterImpact', 18, .38],
+          earth: ['earthImpact', 21, .34],
+          wind: ['windImpact', 22, .4]
+        };
+        const [kind, radius, life] = impactKinds[projectile.element];
+        state.effects.push({
+          x: target.x, y: target.y, radius, life, maxLife: life,
+          color: projectile.color, kind
+        });
         if (projectile.splash) {
           for (const enemy of [...state.enemies]) {
             if (Math.hypot(enemy.x - target.x, enemy.y - target.y) <= projectile.splash && damageEnemy(enemy, projectile.damage)) {
@@ -1197,28 +1202,69 @@
           ctx.fill();
         }
       } else {
-        for (let i = 0; i < 3; i += 1) {
-          const distance = 9 + i * 10 + progress * 12;
+        ctx.lineCap = 'round';
+        for (let ribbon = 0; ribbon < 3; ribbon += 1) {
+          const offset = (ribbon - 1) * 6;
+          ctx.strokeStyle = ribbon === 1 ? '#f0ffff' : '#79dce8';
+          ctx.lineWidth = ribbon === 1 ? 3.5 : 2;
           ctx.beginPath();
-          ctx.arc(distance, (i - 1) * 5, Math.max(2, (1 - progress) * 6), -.8, .8);
+          ctx.moveTo(1, offset);
+          ctx.bezierCurveTo(
+            reach * .28, offset - 8 - strength * 9,
+            reach * .62, offset + 8 + strength * 8,
+            reach * (.85 + progress * .1), offset * .25
+          );
           ctx.stroke();
         }
-        ctx.fillStyle = '#e5fff2';
-        ctx.fillRect(reach * (1 - progress * .3), -2, 4, 4);
+        for (let drop = 0; drop < 5; drop += 1) {
+          const distance = reach * (.22 + drop * .14) + progress * 4;
+          const dropY = Math.sin(state.visualTime * 10 + drop * 2.2) * (4 + strength * 5);
+          ctx.fillStyle = drop % 2 ? '#a9eff0' : '#efffff';
+          ctx.beginPath();
+          ctx.ellipse(distance, dropY, 2 + strength, 4 + strength * 2, .4, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
     } else if (tower.type === 'earth') {
-      ctx.strokeStyle = '#e6c58e';
-      ctx.lineWidth = tower.attackKind === 'special' ? 4 : 2;
-      ctx.beginPath();
-      ctx.moveTo(1, 4);
-      ctx.lineTo(reach * .38, -2);
-      ctx.lineTo(reach * .65, 3);
-      ctx.lineTo(reach, -3);
-      ctx.stroke();
-      ctx.fillStyle = '#b88e5d';
-      for (let i = 0; i < 3; i += 1) {
-        const distance = 8 + i * 11 + progress * 8;
-        ctx.fillRect(distance, (i % 2 ? -1 : 2) * (i + 1), 4, 3);
+      if (tower.attackKind === 'special') {
+        ctx.strokeStyle = '#e6c58e';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(1, 4);
+        ctx.lineTo(reach * .38, -2);
+        ctx.lineTo(reach * .65, 3);
+        ctx.lineTo(reach, -3);
+        ctx.stroke();
+      } else {
+        ctx.strokeStyle = '#d7ad72';
+        ctx.lineWidth = 3 + strength;
+        ctx.beginPath();
+        ctx.moveTo(0, 7);
+        ctx.quadraticCurveTo(reach * .4, 9 + strength * 4, reach, 4);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffe0a2';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(1, 5);
+        ctx.quadraticCurveTo(reach * .44, 7 + strength * 3, reach * .86, 3);
+        ctx.stroke();
+        for (let shard = 0; shard < 4; shard += 1) {
+          const distance = reach * (.2 + shard * .17) + progress * 5;
+          const rise = Math.abs(Math.sin(state.visualTime * 9 + shard * 2.1)) * (5 + strength * 8);
+          ctx.fillStyle = shard % 2 ? '#bd9662' : '#ead09a';
+          ctx.beginPath();
+          ctx.moveTo(distance - 4, 7);
+          ctx.lineTo(distance, -rise - 3);
+          ctx.lineTo(distance + 4, 7);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = '#fff0bd';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(distance, -rise - 2);
+          ctx.lineTo(distance + 1, 4);
+          ctx.stroke();
+        }
       }
     } else if (tower.type === 'wind' && tower.attackKind === 'special') {
       ctx.globalAlpha = strength * .9;
@@ -2988,15 +3034,96 @@
       } else if (effect.kind === 'fireImpact') {
         ctx.globalAlpha = fade;
         ctx.strokeStyle = '#ffbb54';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(effect.x, effect.y, effect.radius * (.18 + progress * .92), effect.radius * (.1 + progress * .58), -.25, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let ember = 0; ember < 7; ember += 1) {
+          const angle = ember * Math.PI * 2 / 7 - .3;
+          const distance = effect.radius * (.24 + progress * .72);
+          const sx = effect.x + Math.cos(angle) * distance;
+          const sy = effect.y + Math.sin(angle) * distance * .62;
+          ctx.strokeStyle = ember % 2 ? '#ff8b38' : '#fff0a0';
+          ctx.lineWidth = ember % 3 === 0 ? 2.5 : 1.5;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy + 3);
+          ctx.lineTo(sx + Math.cos(angle) * (3 + progress * 5), sy - 3 + Math.sin(angle) * 4);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      } else if (effect.kind === 'waterImpact') {
+        ctx.save();
+        ctx.translate(effect.x, effect.y);
+        ctx.globalAlpha = fade;
+        for (let ring = 0; ring < 3; ring += 1) {
+          ctx.strokeStyle = ring === 1 ? '#f2ffff' : '#74dce8';
+          ctx.lineWidth = ring === 1 ? 2.5 : 1.5;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, effect.radius * (.2 + progress * .72) * (1 - ring * .15), effect.radius * (.12 + progress * .38) * (1 - ring * .12), 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        for (let drop = 0; drop < 6; drop += 1) {
+          const angle = drop * Math.PI / 3;
+          const distance = effect.radius * (.35 + progress * .45);
+          ctx.fillStyle = drop % 2 ? '#a4f0ed' : '#efffff';
+          ctx.beginPath();
+          ctx.ellipse(Math.cos(angle) * distance, Math.sin(angle) * distance * .62, 2, 4 * fade + 1, angle, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      } else if (effect.kind === 'earthImpact') {
+        ctx.save();
+        ctx.translate(effect.x, effect.y);
+        ctx.globalAlpha = fade;
+        ctx.strokeStyle = '#d8b27b';
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.ellipse(effect.x, effect.y, effect.radius * (.2 + progress), effect.radius * (.1 + progress * .6), -.25, 0, Math.PI * 2);
+        ctx.ellipse(0, 2, effect.radius * (.18 + progress * .76), 4 + progress * 5, 0, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.fillStyle = '#fff0a0';
-        ctx.fillRect(effect.x - 2, effect.y - 5 - progress * 7, 3, 3);
-        ctx.fillStyle = '#f45a30';
-        ctx.fillRect(effect.x + 4, effect.y - 2 - progress * 4, 3, 3);
-        ctx.globalAlpha = 1;
+        for (let shard = 0; shard < 5; shard += 1) {
+          const angle = shard * Math.PI * 2 / 5 + .2;
+          const distance = effect.radius * (.22 + progress * .58);
+          const sx = Math.cos(angle) * distance;
+          const sy = Math.sin(angle) * distance * .6;
+          ctx.fillStyle = shard % 2 ? '#a98254' : '#e5c28a';
+          ctx.beginPath();
+          ctx.moveTo(sx - 3, sy + 3);
+          ctx.lineTo(sx, sy - 5 - fade * 3);
+          ctx.lineTo(sx + 4, sy + 3);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = '#fff0bd';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+        ctx.restore();
+      } else if (effect.kind === 'windImpact') {
+        ctx.save();
+        ctx.translate(effect.x, effect.y);
+        ctx.rotate(progress * Math.PI * 1.7);
+        ctx.globalAlpha = fade;
+        for (let gust = 0; gust < 3; gust += 1) {
+          ctx.strokeStyle = gust === 1 ? '#f2ffd0' : '#9de07b';
+          ctx.lineWidth = gust === 1 ? 2.5 : 1.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, effect.radius * (.22 + progress * .58) * (1 - gust * .13), -.7 + gust * .2, Math.PI * 1.45 + gust * .2);
+          ctx.stroke();
+        }
+        for (let leaf = 0; leaf < 5; leaf += 1) {
+          const angle = leaf * Math.PI * 2 / 5 - progress * 2;
+          const distance = effect.radius * (.35 + progress * .42);
+          ctx.save();
+          ctx.translate(Math.cos(angle) * distance, Math.sin(angle) * distance * .7);
+          ctx.rotate(angle + progress * 3);
+          ctx.fillStyle = leaf % 2 ? '#8bd276' : '#eff8b8';
+          ctx.beginPath();
+          ctx.moveTo(-4, 0);
+          ctx.quadraticCurveTo(-1, -5, 5, -2);
+          ctx.quadraticCurveTo(2, 4, -4, 0);
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.restore();
       } else if (effect.kind === 'fire') {
         ctx.globalAlpha = fade;
         for (let i = 0; i < 12; i += 1) {
@@ -3205,33 +3332,123 @@
         ctx.fillStyle = '#f35b31';
         ctx.fillRect(-15, 3 - flicker, 2, 2);
         ctx.restore();
+      } else if (projectile.element === 'water') {
+        ctx.save();
+        ctx.translate(projectile.x, projectile.y);
+        ctx.rotate(projectile.angle || 0);
+        const spin = state.visualTime * 14;
+        ctx.globalAlpha = .5;
+        ctx.strokeStyle = '#53bed4';
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-17, 0);
+        ctx.quadraticCurveTo(-8, -8, 2, 0);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        for (let ring = 0; ring < 2; ring += 1) {
+          ctx.strokeStyle = ring ? '#e5ffff' : '#71dce7';
+          ctx.lineWidth = ring ? 2 : 1.5;
+          ctx.beginPath();
+          ctx.arc(-2 + ring * 3, 0, 5 + ring * 3, spin + ring, spin + Math.PI * 1.45 + ring);
+          ctx.stroke();
+        }
+        ctx.shadowColor = '#7ce9ee';
+        ctx.shadowBlur = 9;
+        const droplet = ctx.createLinearGradient(-3, -6, 4, 6);
+        droplet.addColorStop(0, '#f2ffff');
+        droplet.addColorStop(.45, '#a8f3eb');
+        droplet.addColorStop(1, '#39aeca');
+        ctx.fillStyle = droplet;
+        ctx.beginPath();
+        ctx.moveTo(0, -7);
+        ctx.quadraticCurveTo(8, 1, 4, 5);
+        ctx.quadraticCurveTo(0, 9, -4, 5);
+        ctx.quadraticCurveTo(-8, 1, 0, -7);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.restore();
+      } else if (projectile.element === 'earth') {
+        ctx.save();
+        ctx.translate(projectile.x, projectile.y);
+        ctx.rotate((projectile.angle || 0) + state.visualTime * 9);
+        ctx.globalAlpha = .52;
+        ctx.strokeStyle = '#d7b27a';
+        ctx.lineWidth = 7;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-19, 2);
+        ctx.quadraticCurveTo(-10, -5, 0, 0);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#4c4136';
+        ctx.beginPath();
+        ctx.moveTo(-7, -4);
+        ctx.lineTo(-3, -8);
+        ctx.lineTo(1, -6);
+        ctx.lineTo(7, -7);
+        ctx.lineTo(9, -1);
+        ctx.lineTo(6, 6);
+        ctx.lineTo(-2, 8);
+        ctx.lineTo(-8, 3);
+        ctx.closePath();
+        ctx.fill();
+        const rock = ctx.createLinearGradient(-4, -7, 5, 7);
+        rock.addColorStop(0, '#f0d39d');
+        rock.addColorStop(.42, '#bd9662');
+        rock.addColorStop(1, '#725b43');
+        ctx.fillStyle = rock;
+        ctx.beginPath();
+        ctx.moveTo(-5, -4);
+        ctx.lineTo(-2, -6);
+        ctx.lineTo(2, -4);
+        ctx.lineTo(6, -2);
+        ctx.lineTo(3, 4);
+        ctx.lineTo(-2, 5);
+        ctx.lineTo(-6, 1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#fff0bd';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(-2, -4);
+        ctx.lineTo(1, 0);
+        ctx.lineTo(-1, 4);
+        ctx.stroke();
+        ctx.restore();
       } else if (projectile.element === 'wind') {
         ctx.save();
         ctx.translate(projectile.x, projectile.y);
         ctx.rotate(projectile.angle || 0);
         ctx.globalAlpha = .72;
         ctx.strokeStyle = '#d8f6ae';
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2.5;
         ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(-14, -4);
-        ctx.quadraticCurveTo(-7, 4, 1, 0);
-        ctx.moveTo(-12, 4);
-        ctx.quadraticCurveTo(-6, -2, 1, 0);
+        ctx.moveTo(-18, -6);
+        ctx.bezierCurveTo(-10, -14, -2, 6, 8, 0);
+        ctx.moveTo(-17, 5);
+        ctx.bezierCurveTo(-9, 13, -1, -7, 8, 0);
         ctx.stroke();
         ctx.globalAlpha = 1;
-        ctx.fillStyle = '#a8df83';
-        ctx.beginPath();
-        ctx.moveTo(-4, 0);
-        ctx.quadraticCurveTo(-1, -6, 6, -3);
-        ctx.quadraticCurveTo(4, 4, -4, 0);
-        ctx.fill();
-        ctx.strokeStyle = '#f0f8ca';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(-3, 0);
-        ctx.lineTo(4, -2);
-        ctx.stroke();
+        for (let leaf = 0; leaf < 3; leaf += 1) {
+          ctx.save();
+          ctx.translate(-7 + leaf * 6, Math.sin(state.visualTime * 16 + leaf * 2) * 4);
+          ctx.rotate(state.visualTime * 7 + leaf * 2);
+          ctx.fillStyle = leaf === 1 ? '#f0f8ca' : '#a8df83';
+          ctx.beginPath();
+          ctx.moveTo(-5, 0);
+          ctx.quadraticCurveTo(-1, -6, 5, -2);
+          ctx.quadraticCurveTo(2, 4, -5, 0);
+          ctx.fill();
+          ctx.strokeStyle = '#f0f8ca';
+          ctx.lineWidth = .8;
+          ctx.beginPath();
+          ctx.moveTo(-4, 0);
+          ctx.lineTo(4, -1);
+          ctx.stroke();
+          ctx.restore();
+        }
         ctx.restore();
       } else {
         ctx.globalAlpha = .38;
