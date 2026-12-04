@@ -224,7 +224,10 @@
     const passiveValue = tower.type === 'earth'
       ? `${Math.round(tower.waveBonus * 100)}% wave bonus · max 20%`
       : data.passive;
-    ui.selection.innerHTML = `<div class="selected-tower-head"><span class="tower-art ${tower.type}">${data.icon}</span><span><strong>${data.element} · ${data.name}</strong><small>UPGRADE ${tower.upgradeCount}/5${tower.type === 'earth' ? ` · PLACED WAVE ${tower.placedWave + 1}` : ''}</small></span></div>
+    const earthEvolution = tower.type === 'earth' && tower.upgradeCount >= 3
+      ? ' · SEISMIC SHELL EVOLVED'
+      : '';
+    ui.selection.innerHTML = `<div class="selected-tower-head"><span class="tower-art ${tower.type}">${data.icon}</span><span><strong>${data.element} · ${data.name}</strong><small>UPGRADE ${tower.upgradeCount}/5${tower.type === 'earth' ? ` · PLACED WAVE ${tower.placedWave + 1}${earthEvolution}` : ''}</small></span></div>
       <div class="element-detail passive-detail"><strong>${data.element} PASSIVE</strong><span>${passiveValue}</span></div>
       <div class="tower-stats"><span>Damage<strong>${Math.round(getTowerDamage(tower))}</strong></span><span>Range<strong>${Math.round(tower.range)}</strong></span><span>${tower.specialUnlocked ? 'AoE' : 'Fire rate'}<strong>${tower.specialUnlocked ? `${data.special.radius}px` : `${(1 / tower.cooldown).toFixed(1)}/s`}</strong></span></div>
       ${specialInfo}
@@ -334,6 +337,12 @@
         tower.specialTimer = .7;
       }
     }
+    if (tower.type === 'earth' && tower.upgradeCount === 3) {
+      tower.evolutionTimer = 1.35;
+      tower.evolutionPulse = 1;
+      addParticles(tower.x, tower.y - 18, '#f0c47c', 26, 1.45);
+      state.shake = Math.max(state.shake, .55);
+    }
     refreshUI();
     showToast(`${data.element} upgrade ${tower.upgradeCount}/${data.upgrades.length} · ${upgrade.name}`, 'success');
   }
@@ -399,7 +408,8 @@
             slow: data.element === 'Water' ? .28 : 0, slowDuration: data.element === 'Water' ? 1.3 : 0,
             poisonDamage: data.element === 'Wind' ? 3 : 0, poisonDuration: data.element === 'Wind' ? 2.5 : 0,
             specialUnlocked: false, specialTimer: 0, attackTimer: 0,
-            attackKind: null, aimX: 1, aimY: 0
+            attackKind: null, aimX: 1, aimY: 0,
+            evolutionTimer: 0, evolutionPulse: 0
         };
         state.towers.push(tower);
         state.selectedTower = tower.id;
@@ -478,6 +488,8 @@
       if (tower.type === 'farm') continue;
       const data = getUnitData(tower);
       tower.timer -= dt;
+      tower.evolutionTimer = Math.max(0, (tower.evolutionTimer || 0) - dt);
+      tower.evolutionPulse = Math.max(0, (tower.evolutionPulse || 0) - dt * .72);
       if (tower.specialUnlocked) tower.specialTimer -= dt;
       tower.attackTimer = Math.max(0, (tower.attackTimer || 0) - dt);
       tower.waveBonus = tower.type === 'earth'
@@ -1902,127 +1914,204 @@
     const bob = Math.sin(idlePhase * .65) * 1.1;
     const step = Math.sin(idlePhase * 1.4) * 1.5;
     const recoil = attackStrength * 2;
+    const evolutionProgress = tower.evolutionTimer
+      ? 1 - tower.evolutionTimer / 1.35
+      : 1;
+    const grow = evolved ? 1 + Math.sin(idlePhase * 1.8) * .018 : 1;
     ctx.save();
     ctx.translate(-(tower.aimX ?? 1) * recoil, -(tower.aimY ?? 0) * recoil);
 
-    const glow = ctx.createRadialGradient(x, y - 15 + bob, 4, x, y - 15 + bob, evolved ? 47 : 38);
-    glow.addColorStop(0, evolved ? '#e4bd7d36' : '#c9a16a22');
+    const glowRadius = evolved ? 58 : 38;
+    const glow = ctx.createRadialGradient(x, y - 15 + bob, 4, x, y - 15 + bob, glowRadius);
+    glow.addColorStop(0, evolved ? '#e4bd7d48' : '#c9a16a22');
+    glow.addColorStop(.55, evolved ? '#c08a5022' : '#c9a16a10');
     glow.addColorStop(1, '#c9a16a00');
     ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.ellipse(x, y - 14 + bob, 41, 32, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y - 14 + bob, glowRadius, glowRadius * .72, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    if (tower.evolutionTimer > 0) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - evolutionProgress);
+      ctx.strokeStyle = '#f7d58d';
+      ctx.lineWidth = 3 - evolutionProgress * 1.5;
+      for (let ring = 0; ring < 3; ring += 1) {
+        ctx.beginPath();
+        ctx.ellipse(x, y + 5, 24 + evolutionProgress * (38 + ring * 10), 8 + evolutionProgress * (16 + ring * 5), 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     ctx.fillStyle = '#171a1a99';
     ctx.beginPath();
-    ctx.ellipse(x, y + 6, 23, 6, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y + 6, evolved ? 31 : 23, evolved ? 8 : 6, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Sturdy tortoise legs and neck.
-    ctx.fillStyle = '#463b32';
-    ctx.fillRect(x - 18, y - 5 + bob, 11, 10 + step);
-    ctx.fillRect(x + 8, y - 5 + bob, 11, 10 - step);
-    ctx.fillRect(x - 16, y + 2 + bob, 9, 5);
-    ctx.fillRect(x + 8, y + 2 + bob, 9, 5);
-    ctx.fillStyle = '#c4a06a';
-    ctx.fillRect(x - 15, y - 3 + bob, 7, 7 + step);
-    ctx.fillRect(x + 10, y - 3 + bob, 7, 7 - step);
-    ctx.fillStyle = '#ead39a';
-    ctx.fillRect(x - 14, y + 2 + bob + step, 2, 2);
-    ctx.fillRect(x + 12, y + 2 + bob - step, 2, 2);
+    // Massive, armored legs and broad evolving claws.
+    const legWidth = evolved ? 14 : 11;
+    const legHeight = evolved ? 15 : 10;
+    ctx.fillStyle = evolved ? '#4b4034' : '#463b32';
+    ctx.fillRect(x - (evolved ? 25 : 18), y - 5 + bob, legWidth, legHeight + step);
+    ctx.fillRect(x + (evolved ? 11 : 8), y - 5 + bob, legWidth, legHeight - step);
+    ctx.fillStyle = evolved ? '#80684b' : '#c4a06a';
+    ctx.fillRect(x - (evolved ? 22 : 15), y - 3 + bob, evolved ? 10 : 7, legHeight - 4 + step);
+    ctx.fillRect(x + (evolved ? 14 : 10), y - 3 + bob, evolved ? 10 : 7, legHeight - 4 - step);
+    ctx.fillStyle = '#d8bc82';
+    for (const [clawX, clawStep] of [[x - (evolved ? 25 : 16), step], [x - (evolved ? 18 : 9), step], [x + (evolved ? 13 : 10), -step], [x + (evolved ? 20 : 17), -step]]) {
+      ctx.beginPath();
+      ctx.moveTo(clawX - 3, y + 8 + bob + clawStep);
+      ctx.lineTo(clawX + 1, y + 12 + bob + clawStep);
+      ctx.lineTo(clawX + 5, y + 8 + bob + clawStep);
+      ctx.closePath();
+      ctx.fill();
+    }
 
-    // Layered domed shell with segmented plates and a natural ridge.
+    ctx.save();
+    ctx.translate(x, y - 18 + bob);
+    ctx.scale(grow, grow);
+    ctx.translate(-x, -(y - 18 + bob));
+
+    // Layered domed shell: evolution expands the shell by nearly a third.
+    const shellWidth = evolved ? 29 : 22;
+    const shellHeight = evolved ? 21 : 16;
     ctx.fillStyle = '#322e2b';
     ctx.beginPath();
-    ctx.ellipse(x - 2, y - 18 + bob, 22, 16, -.08, Math.PI, Math.PI * 2);
-    ctx.lineTo(x + 20, y - 14 + bob);
-    ctx.quadraticCurveTo(x + 2, y + 1 + bob, x - 22, y - 11 + bob);
+    ctx.ellipse(x - 2, y - 18 + bob, shellWidth + 3, shellHeight + 2, -.08, 0, Math.PI * 2);
     ctx.closePath();
     ctx.fill();
-    const shell = ctx.createLinearGradient(x - 20, y - 33, x + 18, y - 8);
-    shell.addColorStop(0, evolved ? '#b88455' : '#9a7652');
-    shell.addColorStop(.5, evolved ? '#806347' : '#735a42');
-    shell.addColorStop(1, '#4e493d');
+    const shell = ctx.createLinearGradient(x - shellWidth, y - 38, x + shellWidth, y - 7);
+    shell.addColorStop(0, evolved ? '#c08d5b' : '#9a7652');
+    shell.addColorStop(.45, evolved ? '#78604a' : '#735a42');
+    shell.addColorStop(.82, evolved ? '#4b493c' : '#4e493d');
+    shell.addColorStop(1, evolved ? '#34382f' : '#4e493d');
     ctx.fillStyle = shell;
     ctx.beginPath();
-    ctx.ellipse(x - 2, y - 18 + bob, 19, 13, -.08, Math.PI, Math.PI * 2);
-    ctx.lineTo(x + 17, y - 14 + bob);
-    ctx.quadraticCurveTo(x + 1, y - 1 + bob, x - 21, y - 11 + bob);
-    ctx.closePath();
+    ctx.ellipse(x - 2, y - 18 + bob, shellWidth, shellHeight, -.08, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = '#d1ae77';
-    ctx.lineWidth = 1.5;
-    for (let plate = -1; plate <= 1; plate += 1) {
+
+    // Oversized shell plates and a raised vertebral ridge.
+    ctx.strokeStyle = evolved ? '#dfb978' : '#d1ae77';
+    ctx.lineWidth = evolved ? 2.2 : 1.5;
+    for (let plate = -2; plate <= 2; plate += 1) {
+      const plateX = x - 2 + plate * (evolved ? 8 : 9);
       ctx.beginPath();
-      ctx.moveTo(x - 2 + plate * 9, y - 30 + bob);
-      ctx.lineTo(x - 2 + plate * 10, y - 17 + bob);
-      ctx.lineTo(x - 5 + plate * 7, y - 9 + bob);
+      ctx.moveTo(plateX - (evolved ? 6 : 4), y - 26 + bob);
+      ctx.lineTo(plateX, y - 19 + bob);
+      ctx.lineTo(plateX - (plate === -2 ? 8 : plate === 2 ? -8 : 2), y - 9 + bob);
       ctx.stroke();
     }
+    ctx.strokeStyle = evolved ? '#8f693f' : '#554333';
+    ctx.lineWidth = evolved ? 2 : 1;
     ctx.beginPath();
-    ctx.moveTo(x - 17, y - 19 + bob);
-    ctx.quadraticCurveTo(x - 2, y - 24 + bob, x + 14, y - 18 + bob);
-    ctx.stroke();
-    ctx.strokeStyle = '#554333';
-    ctx.beginPath();
-    ctx.moveTo(x - 14, y - 12 + bob);
-    ctx.quadraticCurveTo(x - 2, y - 7 + bob, x + 12, y - 12 + bob);
+    ctx.moveTo(x - (evolved ? 25 : 17), y - 13 + bob);
+    ctx.quadraticCurveTo(x - 2, y - 5 + bob, x + (evolved ? 24 : 14), y - 14 + bob);
     ctx.stroke();
 
+    if (evolved) {
+      // Eight sweeping shell spikes and a large rear crown.
+      const spikePulse = 1 + Math.sin(idlePhase * 2.1) * .06;
+      ctx.save();
+      ctx.translate(x - 2, y - 18 + bob);
+      ctx.scale(spikePulse, 1);
+      ctx.translate(-(x - 2), -(y - 18 + bob));
+      for (let i = 0; i < 8; i += 1) {
+        const angle = -Math.PI * .92 + i * (Math.PI * 1.84 / 7);
+        const baseRadiusX = 25;
+        const baseRadiusY = 15;
+        const bx = x - 2 + Math.cos(angle) * baseRadiusX;
+        const by = y - 18 + bob + Math.sin(angle) * baseRadiusY;
+        const length = i === 0 || i === 7 ? 10 : i === 3 || i === 4 ? 16 : 13;
+        const tx = bx + Math.cos(angle) * length;
+        const ty = by + Math.sin(angle) * length * .72;
+        ctx.fillStyle = i % 2 ? '#5d4a39' : '#796047';
+        ctx.beginPath();
+        ctx.moveTo(bx + Math.cos(angle + 1.35) * 4, by + Math.sin(angle + 1.35) * 3);
+        ctx.quadraticCurveTo(tx - Math.cos(angle) * 3, ty - Math.sin(angle) * 2, tx, ty);
+        ctx.quadraticCurveTo(tx - Math.cos(angle) * 2, ty + Math.sin(angle) * 4, bx + Math.cos(angle - 1.35) * 4, by + Math.sin(angle - 1.35) * 3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#d7b77f';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Molten amber fissures run across the plates.
+      ctx.lineCap = 'round';
+      const fissurePulse = .72 + Math.sin(idlePhase * 3.2) * .22;
+      ctx.strokeStyle = `rgba(255, 160, 67, ${fissurePulse})`;
+      ctx.lineWidth = 2.4;
+      ctx.shadowColor = '#ff9a42';
+      ctx.shadowBlur = 7;
+      for (const offset of [-11, 0, 11]) {
+        ctx.beginPath();
+        ctx.moveTo(x + offset - 5, y - 31 + bob);
+        ctx.lineTo(x + offset, y - 24 + bob);
+        ctx.lineTo(x + offset - 3, y - 17 + bob);
+        ctx.lineTo(x + offset + 4, y - 10 + bob);
+        ctx.stroke();
+      }
+      ctx.shadowBlur = 0;
+    }
+    ctx.restore();
+
     // Head, beak-like snout, calm eye and cheek scales.
+    const headScale = evolved ? 1.18 : 1;
     ctx.fillStyle = '#594a39';
     ctx.beginPath();
-    ctx.ellipse(x + 17, y - 17 + bob, 12, 10, -.12, 0, Math.PI * 2);
+    ctx.ellipse(x + (evolved ? 22 : 17), y - 17 + bob, 12 * headScale, 10 * headScale, -.12, 0, Math.PI * 2);
     ctx.fill();
-    const skin = ctx.createLinearGradient(x + 8, y - 28, x + 29, y - 8);
+    const skin = ctx.createLinearGradient(x + 8, y - 28, x + (evolved ? 35 : 29), y - 8);
     skin.addColorStop(0, evolved ? '#d3b77f' : '#bf9a69');
     skin.addColorStop(1, '#80694b');
     ctx.fillStyle = skin;
     ctx.beginPath();
-    ctx.ellipse(x + 17, y - 18 + bob, 9, 8, -.1, 0, Math.PI * 2);
+    ctx.ellipse(x + (evolved ? 22 : 17), y - 18 + bob, 9 * headScale, 8 * headScale, -.1, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#dec58f';
     ctx.beginPath();
-    ctx.ellipse(x + 23, y - 14 + bob, 5, 3, .15, 0, Math.PI * 2);
+    ctx.ellipse(x + (evolved ? 29 : 23), y - 14 + bob, evolved ? 7 : 5, evolved ? 4 : 3, .15, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#2c2925';
-    ctx.fillRect(x + 15, y - 21 + bob, 2.5, 3);
+    ctx.fillRect(x + (evolved ? 19 : 15), y - 21 + bob, evolved ? 3.5 : 2.5, evolved ? 4 : 3);
     ctx.fillStyle = '#fff1c8';
-    ctx.fillRect(x + 15, y - 22 + bob, 1.5, 1.5);
+    ctx.fillRect(x + (evolved ? 19 : 15), y - 22 + bob, 1.5, 1.5);
     ctx.fillStyle = '#725943';
-    ctx.fillRect(x + 23, y - 15 + bob, 2, 1);
+    ctx.fillRect(x + (evolved ? 29 : 23), y - 15 + bob, evolved ? 3 : 2, 1);
 
     if (evolved) {
-      // Crystal-backed evolution opens glowing magma seams across the shell.
-      const pulse = .65 + Math.sin(idlePhase * 2.5) * .25;
-      ctx.fillStyle = '#49382f';
-      for (const [dx, height] of [[-13, 9], [-4, 14], [6, 11], [14, 7]]) {
+      // Crown horns, cheek armor and an animated amber crest.
+      const pulse = .68 + Math.sin(idlePhase * 2.8) * .24;
+      ctx.fillStyle = '#66503a';
+      for (const [dx, height] of [[-15, 13], [-5, 18], [6, 16], [16, 12]]) {
         ctx.beginPath();
         ctx.moveTo(x + dx - 4, y - 23 + bob);
-        ctx.lineTo(x + dx, y - 33 - height * .35 + bob);
-        ctx.lineTo(x + dx + 5, y - 23 + bob);
+        ctx.quadraticCurveTo(x + dx, y - 37 - height * .25 + bob, x + dx + 5, y - 23 + bob);
         ctx.closePath();
         ctx.fill();
-        ctx.fillStyle = `rgba(255, ${Math.round(96 + pulse * 80)}, 53, ${pulse})`;
+        ctx.fillStyle = `rgba(255, ${Math.round(126 + pulse * 70)}, 63, ${pulse})`;
         ctx.beginPath();
-        ctx.moveTo(x + dx - 1, y - 23 + bob);
-        ctx.lineTo(x + dx, y - 29 - height * .2 + bob);
-        ctx.lineTo(x + dx + 2, y - 23 + bob);
+        ctx.moveTo(x + dx - 1, y - 25 + bob);
+        ctx.quadraticCurveTo(x + dx + 1, y - 33 - height * .12 + bob, x + dx + 2, y - 24 + bob);
         ctx.closePath();
         ctx.fill();
-        ctx.fillStyle = '#49382f';
+        ctx.fillStyle = '#66503a';
       }
-      ctx.strokeStyle = `rgba(255, 139, 66, ${pulse})`;
-      ctx.lineWidth = 2;
+
+      ctx.fillStyle = '#95764f';
       ctx.beginPath();
-      ctx.moveTo(x - 12, y - 20 + bob);
-      ctx.lineTo(x - 5, y - 15 + bob);
-      ctx.lineTo(x + 2, y - 21 + bob);
-      ctx.lineTo(x + 9, y - 15 + bob);
-      ctx.stroke();
-      ctx.strokeStyle = '#e7bf81aa';
-      ctx.lineWidth = 1;
+      ctx.moveTo(x + 7, y - 30 + bob);
+      ctx.lineTo(x + 18, y - 38 - Math.sin(idlePhase * 2.4) * 2 + bob);
+      ctx.lineTo(x + 19, y - 27 + bob);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = `rgba(255, 189, 112, ${pulse})`;
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(x - 2, y - 18 + bob, 29 + Math.sin(idlePhase * 2) * 2, Math.PI, Math.PI * 2);
+      ctx.arc(x - 2, y - 18 + bob, 34 + Math.sin(idlePhase * 2) * 2, Math.PI * 1.05, Math.PI * 1.95);
       ctx.stroke();
     }
     if (attackStrength > .08) {
