@@ -1,3 +1,3 @@
 # Iron Bastion
 
-A self-contained browser tower-defense game. Open `index.html` in a browser to play.
+A self-contained browser tower-defense game. Netlify serves this repository from the project root.

@@ -3,51 +3,113 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Iron Bastion</title>
+    <meta name="theme-color" content="#10191c" />
+    <title>Realmguard · Tower Defense</title>
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
-    <main class="game-shell">
-      <header class="topbar">
-        <div>
-          <p class="eyebrow">SECTOR 07 // OUTPOST</p>
-          <h1>IRON BASTION</h1>
+    <div class="page-frame">
+      <header class="command-bar">
+        <div class="brand">
+          <span class="brand-mark">RG</span>
+          <div>
+            <p>THE OLD KINGDOM</p>
+            <h1>REALMGUARD</h1>
+          </div>
         </div>
-        <div class="stats">
-          <div class="stat"><span>CORE</span><strong id="lives">20</strong></div>
-          <div class="stat"><span>CREDITS</span><strong id="credits">250</strong></div>
-          <div class="stat"><span>WAVE</span><strong id="wave">0 / 12</strong></div>
+
+        <div class="resource-bar">
+          <div class="resource">
+            <span>GOLD</span>
+            <strong id="coins">150</strong>
+          </div>
+          <div class="resource">
+            <span>KEEP LIFE</span>
+            <strong id="lives">20</strong>
+          </div>
+          <div class="resource">
+            <span>WAVE</span>
+            <strong id="wave">0</strong>
+          </div>
+          <button id="pause-button" class="icon-button" type="button" aria-label="Pause game">Ⅱ</button>
+          <button id="speed-button" class="icon-button" type="button" aria-label="Game speed 1x">1×</button>
         </div>
       </header>
 
-      <section class="game-layout">
-        <aside class="tower-panel">
-          <p class="panel-label">DEFENSE SYSTEMS</p>
-          <button class="tower-card selected" data-tower="pulse">
-            <span class="tower-icon pulse-icon"></span>
-            <span><strong>PULSE TURRET</strong><small>Balanced // 45</small></span>
-          </button>
-          <button class="tower-card" data-tower="rail">
-            <span class="tower-icon rail-icon"></span>
-            <span><strong>RAIL CANNON</strong><small>Heavy // 75</small></span>
-          </button>
-          <button class="tower-card" data-tower="frost">
-            <span class="tower-icon frost-icon"></span>
-            <span><strong>CRYO NODE</strong><small>Slow // 60</small></span>
-          </button>
-
-          <div class="controls">
-            <button id="start-wave" class="primary">DEPLOY WAVE</button>
-            <button id="speed" class="secondary">SPEED 1x</button>
+      <main class="game-grid">
+        <aside class="left-panel">
+          <div class="panel-heading">
+            <div>
+              <span class="kicker">THE WORKSHOP</span>
+              <h2>Build defences</h2>
+            </div>
+            <span id="tower-count" class="tower-count">0 BUILT · 0/3 FARMS</span>
           </div>
+          <div id="tower-shop" class="tower-shop"></div>
+
+          <section class="selection-section">
+            <div class="section-label">SELECTED STRUCTURE</div>
+            <div id="selection-panel" class="selection-panel"></div>
+          </section>
         </aside>
 
-        <div class="battlefield-wrap">
-          <canvas id="game" width="960" height="600" aria-label="Tower defense battlefield"></canvas>
-          <div id="game-message" class="game-message hidden"></div>
-        </div>
-      </section>
-    </main>
+        <section class="battle-column">
+          <div class="battle-heading">
+            <div class="battle-status-copy">
+              <span id="battle-status" class="battle-status">YOUR REALM IS QUIET</span>
+              <strong id="wave-title">Ready for the first wave</strong>
+            </div>
+            <button id="restart-button" class="text-button" type="button">↻ Restart</button>
+          </div>
+
+          <div class="canvas-frame">
+            <canvas id="game-canvas" width="1000" height="600" aria-label="Tower defense battlefield"></canvas>
+            <div id="placement-hint" class="placement-hint hidden">Choose a place on open ground · Esc to cancel</div>
+            <div id="game-toast" class="game-toast hidden"></div>
+            <div id="game-overlay" class="game-overlay hidden">
+              <div class="overlay-card">
+                <span id="overlay-eyebrow">THE PASS HAS FALLEN</span>
+                <h2 id="overlay-title">Your realm needs you.</h2>
+                <p id="overlay-message">You reached wave 0.</p>
+                <button id="game-over-action" type="button">Rally the realm</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <aside class="right-panel">
+          <section class="wave-card">
+            <span id="wave-badge" class="wave-badge">—</span>
+            <div>
+              <span class="kicker">CURRENT INTEL</span>
+              <h2 id="waveTitle">The eastern trail</h2>
+            </div>
+          </section>
+
+          <section class="intel-card">
+            <div class="section-label">NEXT APPROACH</div>
+            <strong id="next-wave-number">WAVE 1</strong>
+            <div class="threat-row">
+              <span id="next-wave-threat">LOW THREAT</span>
+              <div class="threat-meter" aria-label="Threat level">
+                <i></i><i></i><i></i><i></i><i></i>
+              </div>
+            </div>
+            <p id="next-wave-note">A raiding party of 7 enemies is approaching.</p>
+          </section>
+
+          <section class="intel-card">
+            <div class="section-label">FIELD STATUS</div>
+            <strong id="waveTitle2">Stand ready</strong>
+            <p id="wave-subtitle">The trail is clear. Prepare your defences.</p>
+          </section>
+
+          <button id="start-wave" class="start-button" type="button">
+            START WAVE <span>→</span>
+          </button>
+        </aside>
+      </main>
+    </div>
 
     <script src="./main.js"></script>
   </body>
