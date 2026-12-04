@@ -227,7 +227,10 @@
     const earthEvolution = tower.type === 'earth' && tower.upgradeCount >= 3
       ? ' · SEISMIC SHELL EVOLVED'
       : '';
-    ui.selection.innerHTML = `<div class="selected-tower-head"><span class="tower-art ${tower.type}">${data.icon}</span><span><strong>${data.element} · ${data.name}</strong><small>UPGRADE ${tower.upgradeCount}/5${tower.type === 'earth' ? ` · PLACED WAVE ${tower.placedWave + 1}${earthEvolution}` : ''}</small></span></div>
+    const waterEvolution = tower.type === 'water' && tower.upgradeCount >= 3
+      ? ' · TIDAL WINGS EVOLVED'
+      : '';
+    ui.selection.innerHTML = `<div class="selected-tower-head"><span class="tower-art ${tower.type}">${data.icon}</span><span><strong>${data.element} · ${data.name}</strong><small>UPGRADE ${tower.upgradeCount}/5${tower.type === 'earth' ? ` · PLACED WAVE ${tower.placedWave + 1}${earthEvolution}` : tower.type === 'water' ? waterEvolution : ''}</small></span></div>
       <div class="element-detail passive-detail"><strong>${data.element} PASSIVE</strong><span>${passiveValue}</span></div>
       <div class="tower-stats"><span>Damage<strong>${Math.round(getTowerDamage(tower))}</strong></span><span>Range<strong>${Math.round(tower.range)}</strong></span><span>${tower.specialUnlocked ? 'AoE' : 'Fire rate'}<strong>${tower.specialUnlocked ? `${data.special.radius}px` : `${(1 / tower.cooldown).toFixed(1)}/s`}</strong></span></div>
       ${specialInfo}
@@ -342,6 +345,12 @@
       tower.evolutionPulse = 1;
       addParticles(tower.x, tower.y - 18, '#f0c47c', 26, 1.45);
       state.shake = Math.max(state.shake, .55);
+    }
+    if (tower.type === 'water' && tower.upgradeCount === 3) {
+      tower.evolutionTimer = 1.5;
+      tower.evolutionPulse = 1;
+      addParticles(tower.x, tower.y - 18, '#baf5ff', 36, 1.55);
+      state.shake = Math.max(state.shake, .42);
     }
     refreshUI();
     showToast(`${data.element} upgrade ${tower.upgradeCount}/${data.upgrades.length} · ${upgrade.name}`, 'success');
@@ -544,8 +553,10 @@
     const fireSpecial = tower.type === 'fire';
     state.effects.push({
       x: center.x, y: center.y, radius: special.radius,
-      life: fireSpecial ? .92 : .48, maxLife: fireSpecial ? .92 : .48,
-      color: special.color, label: special.name, kind: fireSpecial ? 'fireSpecial' : tower.type
+      life: fireSpecial ? .92 : tower.type === 'water' ? .82 : .48,
+      maxLife: fireSpecial ? .92 : tower.type === 'water' ? .82 : .48,
+      color: special.color, label: special.name,
+      kind: fireSpecial ? 'fireSpecial' : tower.type === 'water' ? 'waterSpecial' : tower.type
     });
     if (fireSpecial) {
       for (let i = 0; i < 22; i += 1) {
@@ -1147,16 +1158,36 @@
         }
       }
     } else if (tower.type === 'water') {
-      ctx.strokeStyle = '#a8f4ed';
+      ctx.strokeStyle = tower.attackKind === 'special' ? '#dcffff' : '#a8f4ed';
       ctx.lineWidth = tower.attackKind === 'special' ? 4 : 2;
-      for (let i = 0; i < 3; i += 1) {
-        const distance = 9 + i * 10 + progress * 12;
-        ctx.beginPath();
-        ctx.arc(distance, (i - 1) * 5, Math.max(2, (1 - progress) * (tower.attackKind === 'special' ? 10 : 6)), -.8, .8);
-        ctx.stroke();
+      if (tower.attackKind === 'special') {
+        for (let ring = 0; ring < 3; ring += 1) {
+          ctx.beginPath();
+          ctx.arc(reach * (.42 + ring * .16), 0, 5 + ring * 4 + (1 - progress) * 8, -.9, .9);
+          ctx.stroke();
+        }
+        for (let i = 0; i < 7; i += 1) {
+          const distance = 12 + i * 7 + progress * 19;
+          const yOffset = Math.sin(state.visualTime * 9 + i * 1.7) * 7;
+          ctx.fillStyle = i % 2 ? '#71d6df' : '#efffff';
+          ctx.beginPath();
+          ctx.moveTo(distance, yOffset - 5);
+          ctx.lineTo(distance + 3, yOffset + 2);
+          ctx.lineTo(distance, yOffset + 6);
+          ctx.lineTo(distance - 3, yOffset + 2);
+          ctx.closePath();
+          ctx.fill();
+        }
+      } else {
+        for (let i = 0; i < 3; i += 1) {
+          const distance = 9 + i * 10 + progress * 12;
+          ctx.beginPath();
+          ctx.arc(distance, (i - 1) * 5, Math.max(2, (1 - progress) * 6), -.8, .8);
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#e5fff2';
+        ctx.fillRect(reach * (1 - progress * .3), -2, 4, 4);
       }
-      ctx.fillStyle = '#e5fff2';
-      ctx.fillRect(reach * (1 - progress * .3), -2, 4, 4);
     } else if (tower.type === 'earth') {
       ctx.strokeStyle = '#e6c58e';
       ctx.lineWidth = tower.attackKind === 'special' ? 4 : 2;
@@ -1739,11 +1770,16 @@
     const bob = Math.sin(idlePhase * .85) * 1.4;
     const finWave = Math.sin(idlePhase * 1.7) * 3;
     const recoil = attackStrength * 2.5;
+    const evolutionProgress = tower.evolutionTimer
+      ? 1 - tower.evolutionTimer / 1.5
+      : 1;
+    const wingPulse = .88 + Math.sin(idlePhase * 2.4) * .12;
     ctx.save();
     ctx.translate(-(tower.aimX ?? 1) * recoil, -(tower.aimY ?? 0) * recoil);
 
-    const glow = ctx.createRadialGradient(x, y - 17 + bob, 3, x, y - 17 + bob, 42);
-    glow.addColorStop(0, evolved ? '#80edee48' : '#63c9e626');
+    const glow = ctx.createRadialGradient(x, y - 17 + bob, 3, x, y - 17 + bob, evolved ? 54 : 42);
+    glow.addColorStop(0, evolved ? '#baf8ff58' : '#63c9e626');
+    glow.addColorStop(.6, evolved ? '#78dff32a' : '#63c9e616');
     glow.addColorStop(1, '#63c9e600');
     ctx.fillStyle = glow;
     ctx.beginPath();
@@ -1754,42 +1790,45 @@
     ctx.ellipse(x, y + 6, 21, 5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    const drawFin = (side, scale = 1) => {
+    const drawFin = (side, scale = 1, offsetY = 0, lower = false) => {
       ctx.save();
-      ctx.translate(x + side * 15, y - 25 + bob);
+      ctx.translate(x + side * (evolved ? 18 : 15), y - 25 + offsetY + bob);
       ctx.scale(side, 1);
-      ctx.fillStyle = '#285a70';
+      ctx.rotate(lower ? side * -.12 : side * .06);
+      ctx.fillStyle = lower ? '#2d6682' : '#285a70';
       ctx.beginPath();
       ctx.moveTo(0, 4);
-      ctx.quadraticCurveTo(8, -9 - finWave * scale, 4, -19 - finWave * scale);
-      ctx.quadraticCurveTo(14, -15, 17, -8);
-      ctx.quadraticCurveTo(14, -2, 8, 3);
+      ctx.quadraticCurveTo(10, lower ? 13 : -9 - finWave * scale, 7, lower ? 23 : -19 - finWave * scale);
+      ctx.quadraticCurveTo(18, lower ? 17 : -15, 21, lower ? 8 : -8);
+      ctx.quadraticCurveTo(17, lower ? 2 : -2, 8, 3);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = evolved ? '#67d6dc' : '#4aafc9';
+      ctx.fillStyle = evolved ? (lower ? '#79dff0' : '#67d6dc') : '#4aafc9';
       ctx.beginPath();
       ctx.moveTo(2, 2);
-      ctx.quadraticCurveTo(8, -8 - finWave * scale, 5, -15 - finWave * scale);
-      ctx.quadraticCurveTo(13, -11, 14, -7);
-      ctx.quadraticCurveTo(10, -1, 5, 3);
+      ctx.quadraticCurveTo(9, lower ? 12 : -8 - finWave * scale, 7, lower ? 19 : -15 - finWave * scale);
+      ctx.quadraticCurveTo(15, lower ? 14 : -11, 17, lower ? 7 : -7);
+      ctx.quadraticCurveTo(12, lower ? 1 : -1, 5, 3);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = '#c9fff1';
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = evolved ? '#e7fff7' : '#c9fff1';
+      ctx.lineWidth = evolved ? 2 : 1.5;
       ctx.beginPath();
       ctx.moveTo(3, 1);
-      ctx.lineTo(9, -7 - finWave * scale);
-      ctx.lineTo(13, -9);
-      ctx.moveTo(7, -3);
-      ctx.lineTo(6, -12);
+      ctx.lineTo(11, lower ? 10 : -7 - finWave * scale);
+      ctx.lineTo(16, lower ? 9 : -9);
+      ctx.moveTo(8, lower ? 4 : -3);
+      ctx.lineTo(8, lower ? 16 : -12);
       ctx.stroke();
       ctx.restore();
     };
     drawFin(-1, 1);
     drawFin(1, 1);
     if (evolved) {
-      drawFin(-1, 1.55);
-      drawFin(1, 1.55);
+      drawFin(-1, 1.8, 3);
+      drawFin(1, 1.8, 3);
+      drawFin(-1, 1.35, 24, true);
+      drawFin(1, 1.35, 24, true);
     }
 
     // Axolotl body with a broad face, soft belly and curled swimming tail.
@@ -1862,7 +1901,55 @@
     ctx.fillRect(x + 5, y + bob, 7, 5);
 
     if (evolved) {
-      // Evolved crown gills, cheek fins and luminous dorsal ridge.
+      // Four crystal wings, a radiant crown and orbiting ice shards.
+      if (tower.evolutionTimer > 0) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - evolutionProgress);
+        ctx.strokeStyle = '#d8ffff';
+        ctx.lineWidth = 3;
+        for (let ring = 0; ring < 3; ring += 1) {
+          ctx.beginPath();
+          ctx.ellipse(x, y - 16 + bob, 26 + evolutionProgress * (38 + ring * 9), 10 + evolutionProgress * (23 + ring * 6), ring * .32, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      ctx.save();
+      ctx.translate(x, y - 17 + bob);
+      ctx.rotate(idlePhase * .32);
+      for (let i = 0; i < 10; i += 1) {
+        const angle = i * Math.PI * 2 / 10 + Math.sin(idlePhase * .5) * .08;
+        const radius = 31 + (i % 3) * 4 + Math.sin(idlePhase * 2 + i) * 2;
+        const ix = Math.cos(angle) * radius;
+        const iy = Math.sin(angle) * radius * .72;
+        const shardSize = i % 3 === 0 ? 9 : 6;
+        ctx.save();
+        ctx.translate(ix, iy);
+        ctx.rotate(angle + Math.PI / 2);
+        const shard = ctx.createLinearGradient(0, -shardSize, 0, shardSize);
+        shard.addColorStop(0, '#efffff');
+        shard.addColorStop(.45, '#8fe8ef');
+        shard.addColorStop(1, '#42a9c2');
+        ctx.fillStyle = shard;
+        ctx.beginPath();
+        ctx.moveTo(0, -shardSize);
+        ctx.lineTo(3, 2);
+        ctx.lineTo(0, shardSize);
+        ctx.lineTo(-3, 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#dcffff';
+        ctx.lineWidth = .8;
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+
+      ctx.save();
+      ctx.translate(x, y - 17 + bob);
+      ctx.scale(wingPulse, wingPulse);
+      ctx.translate(-x, -(y - 17 + bob));
       for (let side of [-1, 1]) {
         ctx.fillStyle = '#48b8cb';
         ctx.beginPath();
@@ -1894,6 +1981,7 @@
       ctx.beginPath();
       ctx.arc(x, y - 17 + bob, 30 + Math.sin(idlePhase * 2) * 2, .15, Math.PI * 1.9);
       ctx.stroke();
+      ctx.restore();
     }
     if (attackStrength > .1) {
       ctx.globalAlpha = attackStrength * .85;
@@ -2741,6 +2829,54 @@
           ctx.fillRect(effect.x + Math.cos(angle) * distance - size / 2, effect.y + Math.sin(angle) * distance - size / 2, size, size);
         }
         ctx.globalAlpha = 1;
+      } else if (effect.kind === 'waterSpecial') {
+        ctx.save();
+        ctx.translate(effect.x, effect.y);
+        ctx.rotate(progress * Math.PI * 2.2);
+        ctx.globalAlpha = fade;
+
+        // A translucent tidal shockwave expands beneath rotating ice rings.
+        const pulse = .18 + progress * .82;
+        const ringRadiusX = effect.radius * pulse;
+        const ringRadiusY = effect.radius * pulse * .48;
+        ctx.lineCap = 'round';
+        for (let ring = 0; ring < 5; ring += 1) {
+          ctx.strokeStyle = ring % 2 ? '#bffcff' : '#55bcd3';
+          ctx.lineWidth = 5 - ring * .65;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, ringRadiusX - ring * 7, ringRadiusY - ring * 3, ring * .22, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        for (let shard = 0; shard < 18; shard += 1) {
+          const angle = shard * Math.PI * 2 / 18 + progress * .9;
+          const distance = effect.radius * (.18 + progress * .72);
+          const sx = Math.cos(angle) * distance;
+          const sy = Math.sin(angle) * distance * .48;
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.rotate(angle + progress * 2);
+          const length = 7 + shard % 4 * 3;
+          ctx.fillStyle = shard % 3 === 0 ? '#efffff' : '#89dfe8';
+          ctx.beginPath();
+          ctx.moveTo(0, -length);
+          ctx.lineTo(4, 2);
+          ctx.lineTo(0, length * .62);
+          ctx.lineTo(-4, 2);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = '#dfffff';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        ctx.fillStyle = '#efffff';
+        ctx.globalAlpha = fade * .42;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, ringRadiusX * .58, ringRadiusY * .58, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       } else if (effect.kind === 'water') {
         ctx.globalAlpha = fade;
         for (let ring = 0; ring < 4; ring += 1) {
