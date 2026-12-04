@@ -230,7 +230,10 @@
     const waterEvolution = tower.type === 'water' && tower.upgradeCount >= 3
       ? ' · TIDAL WINGS EVOLVED'
       : '';
-    ui.selection.innerHTML = `<div class="selected-tower-head"><span class="tower-art ${tower.type}">${data.icon}</span><span><strong>${data.element} · ${data.name}</strong><small>UPGRADE ${tower.upgradeCount}/5${tower.type === 'earth' ? ` · PLACED WAVE ${tower.placedWave + 1}${earthEvolution}` : tower.type === 'water' ? waterEvolution : ''}</small></span></div>
+    const windEvolution = tower.type === 'wind' && tower.upgradeCount >= 3
+      ? ' · LEAFWING EVOLVED'
+      : '';
+    ui.selection.innerHTML = `<div class="selected-tower-head"><span class="tower-art ${tower.type}">${data.icon}</span><span><strong>${data.element} · ${data.name}</strong><small>UPGRADE ${tower.upgradeCount}/5${tower.type === 'earth' ? ` · PLACED WAVE ${tower.placedWave + 1}${earthEvolution}` : tower.type === 'water' ? waterEvolution : windEvolution}</small></span></div>
       <div class="element-detail passive-detail"><strong>${data.element} PASSIVE</strong><span>${passiveValue}</span></div>
       <div class="tower-stats"><span>Damage<strong>${Math.round(getTowerDamage(tower))}</strong></span><span>Range<strong>${Math.round(tower.range)}</strong></span><span>${tower.specialUnlocked ? 'AoE' : 'Fire rate'}<strong>${tower.specialUnlocked ? `${data.special.radius}px` : `${(1 / tower.cooldown).toFixed(1)}/s`}</strong></span></div>
       ${specialInfo}
@@ -351,6 +354,11 @@
       tower.evolutionPulse = 1;
       addParticles(tower.x, tower.y - 18, '#baf5ff', 36, 1.55);
       state.shake = Math.max(state.shake, .42);
+    }
+    if (tower.type === 'wind' && tower.upgradeCount === 3) {
+      tower.evolutionTimer = 1.4;
+      tower.evolutionPulse = 1;
+      addParticles(tower.x, tower.y - 18, '#c7f29e', 32, 1.45);
     }
     refreshUI();
     showToast(`${data.element} upgrade ${tower.upgradeCount}/${data.upgrades.length} · ${upgrade.name}`, 'success');
@@ -551,10 +559,13 @@
       }
     }
     const fireSpecial = tower.type === 'fire';
+    const specialLife = fireSpecial ? .92
+      : tower.type === 'water' ? .82
+        : tower.type === 'wind' ? .86 : .48;
     state.effects.push({
       x: center.x, y: center.y, radius: special.radius,
-      life: fireSpecial ? .92 : tower.type === 'water' ? .82 : .48,
-      maxLife: fireSpecial ? .92 : tower.type === 'water' ? .82 : .48,
+      life: specialLife,
+      maxLife: specialLife,
       color: special.color, label: special.name,
       kind: fireSpecial ? 'fireSpecial' : tower.type === 'water' ? 'waterSpecial' : tower.type
     });
@@ -1100,7 +1111,8 @@
     const strength = Math.sin(progress * Math.PI);
     const direction = Math.atan2(tower.aimY || 0, tower.aimX || 1);
     const reach = tower.type === 'fire' ? (tower.attackKind === 'special' ? 53 : 39)
-      : tower.attackKind === 'special' ? 43 : 27;
+      : tower.type === 'wind' && tower.attackKind === 'special' ? 58
+        : tower.attackKind === 'special' ? 43 : 27;
     ctx.save();
     ctx.translate(tower.x + (tower.aimX || 1) * 13, tower.y - 17 + Math.sin(state.visualTime * 4.1 + tower.x * .07));
     ctx.rotate(direction);
@@ -1202,20 +1214,64 @@
         const distance = 8 + i * 11 + progress * 8;
         ctx.fillRect(distance, (i % 2 ? -1 : 2) * (i + 1), 4, 3);
       }
-    } else {
-      ctx.strokeStyle = '#d7f4aa';
-      ctx.lineWidth = tower.attackKind === 'special' ? 4 : 2;
-      for (let i = 0; i < 2; i += 1) {
-        const offset = (i ? 1 : -1) * (5 + progress * 4);
+    } else if (tower.type === 'wind' && tower.attackKind === 'special') {
+      ctx.globalAlpha = strength * .9;
+      for (let ribbon = 0; ribbon < 3; ribbon += 1) {
+        const offset = (ribbon - 1) * 7;
+        ctx.strokeStyle = ribbon === 1 ? '#f2ffd0' : ribbon === 0 ? '#a4e58c' : '#d4f7a6';
+        ctx.lineWidth = 3.5 - Math.abs(ribbon - 1) * .7;
         ctx.beginPath();
         ctx.moveTo(0, offset);
-        ctx.quadraticCurveTo(reach * .42, offset * -1.7, reach, offset * .42);
+        ctx.bezierCurveTo(
+          reach * .28, offset - 18 * strength,
+          reach * .58, offset + 19 * strength,
+          reach, offset * .35
+        );
+        ctx.stroke();
+      }
+      for (let leaf = 0; leaf < 7; leaf += 1) {
+        const distance = 8 + leaf * 7 + progress * 12;
+        ctx.save();
+        ctx.translate(distance, Math.sin(state.visualTime * 12 + leaf * 1.8) * (5 + strength * 5));
+        ctx.rotate(state.visualTime * 5 + leaf * 1.7);
+        ctx.fillStyle = leaf % 3 ? '#8ed578' : '#f0f8b8';
+        ctx.beginPath();
+        ctx.moveTo(-5, 0);
+        ctx.quadraticCurveTo(-1, -5, 5, -2);
+        ctx.quadraticCurveTo(2, 4, -5, 0);
+        ctx.fill();
+        ctx.strokeStyle = '#e6f8bd';
+        ctx.lineWidth = .8;
+        ctx.beginPath();
+        ctx.moveTo(-4, 0);
+        ctx.lineTo(3, -1);
+        ctx.stroke();
+        ctx.restore();
+      }
+    } else {
+      ctx.strokeStyle = '#d7f4aa';
+      ctx.lineWidth = 3 * strength;
+      for (let ribbon = 0; ribbon < 3; ribbon += 1) {
+        const offset = (ribbon - 1) * 5;
+        ctx.beginPath();
+        ctx.moveTo(0, offset);
+        ctx.quadraticCurveTo(reach * .4, offset * -1.6, reach, offset * .35);
         ctx.stroke();
       }
       ctx.fillStyle = '#f0f8ca';
-      ctx.fillRect(reach * (1 - progress * .25), -2, 4, 4);
+      for (let leaf = 0; leaf < 3; leaf += 1) {
+        const distance = reach * (.32 + leaf * .2) + progress * 5;
+        ctx.save();
+        ctx.translate(distance, Math.sin(state.visualTime * 15 + leaf * 2) * 5);
+        ctx.rotate(state.visualTime * 4 + leaf);
+        ctx.beginPath();
+        ctx.moveTo(-4, 0);
+        ctx.quadraticCurveTo(-1, -4, 4, -2);
+        ctx.quadraticCurveTo(2, 3, -4, 0);
+        ctx.fill();
+        ctx.restore();
+      }
     }
-
     if (tower.attackKind === 'special') {
       ctx.strokeStyle = data.special.color;
       ctx.globalAlpha *= .7;
@@ -2236,39 +2292,43 @@
     ctx.ellipse(x, y + 6, 20, 5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    const drawWing = (side, flap) => {
+    const drawWing = (side, flap, lower = false) => {
       ctx.save();
-      ctx.translate(x + side * 8, y - 19 + bob);
-      ctx.rotate(side * (-.22 - flap * .35));
+      ctx.translate(x + side * (lower ? 8 : 9), y + (lower ? -6 : -20) + bob);
+      ctx.rotate(side * (lower ? .18 + flap * .2 : -.22 - flap * .35));
       ctx.scale(side, 1);
-      ctx.fillStyle = evolved ? '#466a4b' : '#3f6245';
+      ctx.fillStyle = evolved ? '#3d6947' : '#3f6245';
       ctx.beginPath();
       ctx.moveTo(0, 3);
-      ctx.quadraticCurveTo(9, -15 - flap * 5, 25, -18 - flap * 4);
-      ctx.quadraticCurveTo(21, -7, 15, 2);
-      ctx.quadraticCurveTo(9, -3, 0, 7);
+      ctx.quadraticCurveTo(12, lower ? 10 + flap * 3 : -15 - flap * 5, 28, lower ? 20 + flap * 3 : -20 - flap * 4);
+      ctx.quadraticCurveTo(25, lower ? 13 : -7, 19, lower ? 7 : 3);
+      ctx.quadraticCurveTo(9, lower ? 13 : -2, 0, 7);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = evolved ? '#a7df9a' : '#85c987';
+      ctx.fillStyle = evolved ? (lower ? '#85c978' : '#a9e292') : '#85c987';
       ctx.beginPath();
       ctx.moveTo(3, 2);
-      ctx.quadraticCurveTo(12, -11 - flap * 4, 22, -15 - flap * 3);
-      ctx.quadraticCurveTo(16, -5, 12, 2);
+      ctx.quadraticCurveTo(13, lower ? 9 + flap * 2 : -11 - flap * 4, 24, lower ? 16 + flap * 2 : -16 - flap * 3);
+      ctx.quadraticCurveTo(18, lower ? 10 : -5, 13, 3);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = '#d7f0b2';
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = evolved ? '#dff6ba' : '#d7f0b2';
+      ctx.lineWidth = evolved ? 1.7 : 1.5;
       ctx.beginPath();
       ctx.moveTo(2, 3);
-      ctx.lineTo(20, -13 - flap * 3);
-      ctx.moveTo(8, 0);
-      ctx.lineTo(15, -12 - flap * 2);
+      ctx.lineTo(22, lower ? 14 + flap * 2 : -14 - flap * 3);
+      ctx.moveTo(8, 1);
+      ctx.lineTo(16, lower ? 10 + flap : -12 - flap * 2);
       ctx.stroke();
       ctx.restore();
     };
     const flap = Math.sin(idlePhase * 2.1) * .5 + attackStrength * 1.4;
     drawWing(-1, flap);
     drawWing(1, flap);
+    if (evolved) {
+      drawWing(-1, flap + .3, true);
+      drawWing(1, flap + .3, true);
+    }
 
     // Springy hare body, long ears, pale muzzle and oversized wind-soft tail.
     ctx.fillStyle = '#30483b';
@@ -2355,47 +2415,65 @@
     ctx.fillRect(x + 5, y + 3 + bob, 7, 2);
 
     if (evolved) {
-      // Evolved wind hare gains a wide feather mantle and a radiant brow crest.
-      for (const side of [-1, 1]) {
-        ctx.fillStyle = '#d5efad';
-        for (let feather = 0; feather < 4; feather += 1) {
-          ctx.beginPath();
-          ctx.moveTo(x + side * 8, y - 19 + bob);
-          ctx.quadraticCurveTo(
-            x + side * (19 + feather * 3),
-            y - 35 - flap * 4 + feather * 4 + bob,
-            x + side * (34 + feather * 3),
-            y - 27 + feather * 7 + bob
-          );
-          ctx.quadraticCurveTo(x + side * 23, y - 13 + bob, x + side * 8, y - 10 + bob);
-          ctx.closePath();
-          ctx.fill();
-          ctx.strokeStyle = '#83c781';
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          ctx.moveTo(x + side * 10, y - 17 + bob);
-          ctx.lineTo(x + side * (30 + feather * 3), y - 25 + feather * 7 + bob);
-          ctx.stroke();
-        }
-      }
+      // The evolved crest and chest mark add detail without crossing the face.
+      ctx.fillStyle = '#72ad68';
+      ctx.beginPath();
+      ctx.moveTo(x - 7, y - 3 + bob);
+      ctx.lineTo(x - 3, y + 2 + bob);
+      ctx.lineTo(x + 1, y - 3 + bob);
+      ctx.lineTo(x + 5, y + 2 + bob);
+      ctx.lineTo(x + 9, y - 3 + bob);
+      ctx.lineTo(x + 5, y + 5 + bob);
+      ctx.lineTo(x - 3, y + 5 + bob);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#eaf5bb';
+      ctx.fillRect(x + 1, y - 1 + bob, 3, 3);
       ctx.fillStyle = '#e3f5b5';
       ctx.beginPath();
-      ctx.moveTo(x - 8, y - 30 + bob);
-      ctx.lineTo(x - 13, y - 41 + bob);
-      ctx.lineTo(x - 4, y - 37 + bob);
-      ctx.lineTo(x, y - 47 + bob);
-      ctx.lineTo(x + 4, y - 37 + bob);
-      ctx.lineTo(x + 13, y - 42 + bob);
-      ctx.lineTo(x + 8, y - 30 + bob);
+      ctx.moveTo(x - 7, y - 30 + bob);
+      ctx.lineTo(x - 10, y - 37 + bob);
+      ctx.lineTo(x - 3, y - 34 + bob);
+      ctx.lineTo(x + 1, y - 42 + bob);
+      ctx.lineTo(x + 4, y - 34 + bob);
+      ctx.lineTo(x + 11, y - 37 + bob);
+      ctx.lineTo(x + 7, y - 29 + bob);
       ctx.closePath();
       ctx.fill();
       ctx.fillStyle = '#fff5ce';
-      ctx.fillRect(x - 1, y - 39 + bob, 3, 4);
+      ctx.fillRect(x, y - 36 + bob, 3, 4);
       ctx.strokeStyle = '#d6f4b0aa';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.arc(x, y - 17 + bob, 32 + Math.sin(idlePhase * 2.5) * 2, Math.PI * 1.05, Math.PI * 1.95);
       ctx.stroke();
+
+      for (let leaf = 0; leaf < 9; leaf += 1) {
+        const angle = state.visualTime * (1.1 + (leaf % 3) * .12) + leaf * Math.PI * 2 / 9;
+        const orbit = 31 + (leaf % 3) * 3;
+        let leafX = x + Math.cos(angle) * orbit;
+        let leafY = y - 15 + Math.sin(angle) * (orbit * .72) + bob;
+        if (leafX > x + 5 && leafX < x + 24 && leafY > y - 27 + bob && leafY < y - 5 + bob) {
+          leafX += 9;
+          leafY -= 7;
+        }
+        ctx.save();
+        ctx.translate(leafX, leafY);
+        ctx.rotate(angle + Math.PI / 2);
+        ctx.fillStyle = leaf % 3 === 0 ? '#e5f5a8' : leaf % 3 === 1 ? '#79c96d' : '#a7df79';
+        ctx.beginPath();
+        ctx.moveTo(-6, 0);
+        ctx.quadraticCurveTo(-1, -6, 6, -2);
+        ctx.quadraticCurveTo(3, 5, -6, 0);
+        ctx.fill();
+        ctx.strokeStyle = '#eff8c4';
+        ctx.lineWidth = .8;
+        ctx.beginPath();
+        ctx.moveTo(-5, 0);
+        ctx.lineTo(4, -1);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
     if (attackStrength > .1) {
       ctx.globalAlpha = attackStrength * .8;
@@ -2911,22 +2989,60 @@
         ctx.stroke();
         ctx.globalAlpha = 1;
       } else if (effect.kind === 'wind') {
+        ctx.save();
+        ctx.translate(effect.x, effect.y);
+        ctx.rotate(progress * Math.PI * 2.4);
         ctx.globalAlpha = fade;
-        for (let spiral = 0; spiral < 4; spiral += 1) {
-          ctx.strokeStyle = spiral % 2 ? '#d3ffc4' : effect.color;
-          ctx.lineWidth = 3;
+        const expansion = .2 + progress * .8;
+        ctx.lineCap = 'round';
+        for (let ring = 0; ring < 3; ring += 1) {
+          ctx.strokeStyle = ring === 1 ? '#edffd0' : ring === 0 ? '#78c96b' : '#c9f39c';
+          ctx.lineWidth = ring === 1 ? 3.5 : 2;
           ctx.beginPath();
-          for (let step = 0; step <= 24; step += 1) {
-            const angle = step * .42 + spiral * Math.PI / 2 + progress * 2;
-            const distance = effect.radius * (.08 + step / 24 * (.35 + progress * .55));
-            const x = effect.x + Math.cos(angle) * distance;
-            const y = effect.y + Math.sin(angle) * distance * .72;
+          ctx.ellipse(0, 0, effect.radius * expansion * (1 - ring * .15), effect.radius * expansion * (.42 - ring * .055), ring * .35, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        for (let spiral = 0; spiral < 3; spiral += 1) {
+          ctx.strokeStyle = spiral % 2 ? '#e5f8ba' : effect.color;
+          ctx.lineWidth = 3.5 - spiral * .5;
+          ctx.beginPath();
+          for (let step = 0; step <= 32; step += 1) {
+            const angle = step * .34 + spiral * Math.PI * 2 / 3;
+            const distance = effect.radius * (.05 + step / 32 * (.28 + progress * .68));
+            const x = Math.cos(angle) * distance;
+            const y = Math.sin(angle) * distance * .66;
             if (step === 0) ctx.moveTo(x, y);
             else ctx.lineTo(x, y);
           }
           ctx.stroke();
         }
+        for (let leaf = 0; leaf < 15; leaf += 1) {
+          const angle = leaf * Math.PI * 2 / 15 + progress * 3.2;
+          const distance = effect.radius * (.24 + ((leaf % 4) / 4) * .68) * expansion;
+          ctx.save();
+          ctx.translate(Math.cos(angle) * distance, Math.sin(angle) * distance * .64);
+          ctx.rotate(angle + progress * 2);
+          ctx.fillStyle = leaf % 3 === 0 ? '#f0f8c3' : leaf % 3 === 1 ? '#8dd477' : '#c1ed8e';
+          ctx.beginPath();
+          ctx.moveTo(-6, 0);
+          ctx.quadraticCurveTo(-1, -6, 6, -2);
+          ctx.quadraticCurveTo(3, 5, -6, 0);
+          ctx.fill();
+          ctx.strokeStyle = '#f2ffd6';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(-5, 0);
+          ctx.lineTo(4, -1);
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.globalAlpha = fade * .4;
+        ctx.fillStyle = '#e8ffc5';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, effect.radius * expansion * .23, effect.radius * expansion * .13, 0, 0, Math.PI * 2);
+        ctx.fill();
         ctx.globalAlpha = 1;
+        ctx.restore();
       } else {
         ctx.beginPath();
         ctx.arc(effect.x, effect.y, effect.radius * (0.25 + progress), 0, Math.PI * 2);
@@ -2988,6 +3104,34 @@
         ctx.fillRect(-10, -5 + flicker, 3, 2);
         ctx.fillStyle = '#f35b31';
         ctx.fillRect(-15, 3 - flicker, 2, 2);
+        ctx.restore();
+      } else if (projectile.element === 'wind') {
+        ctx.save();
+        ctx.translate(projectile.x, projectile.y);
+        ctx.rotate(projectile.angle || 0);
+        ctx.globalAlpha = .72;
+        ctx.strokeStyle = '#d8f6ae';
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-14, -4);
+        ctx.quadraticCurveTo(-7, 4, 1, 0);
+        ctx.moveTo(-12, 4);
+        ctx.quadraticCurveTo(-6, -2, 1, 0);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#a8df83';
+        ctx.beginPath();
+        ctx.moveTo(-4, 0);
+        ctx.quadraticCurveTo(-1, -6, 6, -3);
+        ctx.quadraticCurveTo(4, 4, -4, 0);
+        ctx.fill();
+        ctx.strokeStyle = '#f0f8ca';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(-3, 0);
+        ctx.lineTo(4, -2);
+        ctx.stroke();
         ctx.restore();
       } else {
         ctx.globalAlpha = .38;
