@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Iron Bastion</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="game-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">SECTOR 07 // OUTPOST</p>
+          <h1>IRON BASTION</h1>
+        </div>
+        <div class="stats">
+          <div class="stat"><span>CORE</span><strong id="lives">20</strong></div>
+          <div class="stat"><span>CREDITS</span><strong id="credits">250</strong></div>
+          <div class="stat"><span>WAVE</span><strong id="wave">0 / 12</strong></div>
+        </div>
+      </header>
+
+      <section class="game-layout">
+        <aside class="tower-panel">
+          <p class="panel-label">DEFENSE SYSTEMS</p>
+          <button class="tower-card selected" data-tower="pulse">
+            <span class="tower-icon pulse-icon"></span>
+            <span><strong>PULSE TURRET</strong><small>Balanced // 45</small></span>
+          </button>
+          <button class="tower-card" data-tower="rail">
+            <span class="tower-icon rail-icon"></span>
+            <span><strong>RAIL CANNON</strong><small>Heavy // 75</small></span>
+          </button>
+          <button class="tower-card" data-tower="frost">
+            <span class="tower-icon frost-icon"></span>
+            <span><strong>CRYO NODE</strong><small>Slow // 60</small></span>
+          </button>
+
+          <div class="controls">
+            <button id="start-wave" class="primary">DEPLOY WAVE</button>
+            <button id="speed" class="secondary">SPEED 1x</button>
+          </div>
+        </aside>
+
+        <div class="battlefield-wrap">
+          <canvas id="game" width="960" height="600" aria-label="Tower defense battlefield"></canvas>
+          <div id="game-message" class="game-message hidden"></div>
+        </div>
+      </section>
+    </main>
+
+    <script src="./main.js"></script>
+  </body>
+</html>
