@@ -318,7 +318,7 @@
     state.enemies.push({
       id: state.nextEnemyId++, type: item.type, x: path[0].x, y: path[0].y,
       segment: 0, progress: 0, health, maxHealth: health, speed: base.speed * (1 + (scale - 1) * .18),
-      reward: base.reward + Math.floor((state.wave - 1) * .45), radius: base.radius, armor: base.armor,
+      reward: base.reward + Math.floor((state.wave - 1) * .45), radius: base.radius, color: base.color, armor: base.armor,
       slow: 0, slowTimer: 0, hitFlash: 0
     });
   }
