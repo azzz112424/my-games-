@@ -299,10 +299,16 @@
   }
 
   const enemyData = {
-    normal: { health: 48, speed: 49, reward: 8, radius: 11, color: '#d58a66', armor: 0 },
-    fast: { health: 29, speed: 88, reward: 9, radius: 9, color: '#e2c36d', armor: 0 },
-    armoured: { health: 112, speed: 34, reward: 16, radius: 13, color: '#8a9b91', armor: .12 },
-    boss: { health: 690, speed: 25, reward: 80, radius: 20, color: '#b86660', armor: .18 }
+    normal: { health: 48, speed: 49, reward: 8, radius: 11, color: '#78d650', armor: 0 },
+    fast: { health: 29, speed: 88, reward: 9, radius: 9, color: '#4dd9df', armor: 0 },
+    armoured: { health: 112, speed: 34, reward: 16, radius: 13, color: '#9d7fe7', armor: .12 },
+    boss: { health: 690, speed: 25, reward: 80, radius: 20, color: '#e85c83', armor: .18 }
+  };
+  const enemySlimePalettes = {
+    normal: { light: '#d1ff9d', shade: '#3d9b4e', outline: '#285b38' },
+    fast: { light: '#c4fff2', shade: '#258fbb', outline: '#15566c' },
+    armoured: { light: '#e4d7ff', shade: '#614dba', outline: '#382f71' },
+    boss: { light: '#ffd0e1', shade: '#9d285d', outline: '#57183d' }
   };
 
   function spawnEnemy(item) {
@@ -2648,53 +2654,147 @@
   }
 
   function drawEnemy(enemy) {
-    const scale = enemy.type === 'boss' ? 1 : 1;
+    const palette = enemySlimePalettes[enemy.type] || enemySlimePalettes.normal;
+    const radius = enemy.radius;
+    const phase = state.visualTime * (enemy.type === 'fast' ? 11 : 7) + enemy.id * 1.7;
+    const squash = 1 + Math.sin(phase) * (enemy.type === 'boss' ? .025 : .055);
+    const segment = Math.min(enemy.segment, path.length - 2);
+    const direction = Math.atan2(path[segment + 1].y - path[segment].y, path[segment + 1].x - path[segment].x);
     ctx.save();
     ctx.translate(enemy.x, enemy.y);
-    ctx.scale(scale, scale);
-    ctx.fillStyle = '#3a352f77';
+    ctx.fillStyle = '#171a1c88';
     ctx.beginPath();
-    ctx.ellipse(1, enemy.radius * .7, enemy.radius * 1.05, enemy.radius * .52, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, radius * .72, radius * 1.08, radius * .46, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = enemy.hitFlash ? '#fff1cb' : enemy.color;
+
+    ctx.rotate(direction);
+    ctx.scale(squash, 1 / squash);
+    const body = ctx.createLinearGradient(0, -radius, 0, radius);
+    body.addColorStop(0, enemy.hitFlash ? '#fff7df' : palette.light);
+    body.addColorStop(.38, enemy.hitFlash ? '#fff1cb' : enemy.color);
+    body.addColorStop(1, enemy.hitFlash ? '#f5bc9c' : palette.shade);
+    ctx.fillStyle = body;
     ctx.beginPath();
+    if (enemy.type === 'fast') {
+      ctx.moveTo(-radius, radius * .22);
+      ctx.quadraticCurveTo(-radius * 1.08, -radius * .54, -radius * .35, -radius * .78);
+      ctx.quadraticCurveTo(radius * .12, -radius * 1.22, radius * .5, -radius * .65);
+      ctx.quadraticCurveTo(radius * .78, -radius * .4, radius * 1.15, 0);
+      ctx.quadraticCurveTo(radius * .72, radius * .78, 0, radius * .84);
+      ctx.quadraticCurveTo(-radius * .83, radius * .85, -radius, radius * .22);
+    } else if (enemy.type === 'armoured') {
+      ctx.moveTo(-radius * .98, radius * .18);
+      ctx.quadraticCurveTo(-radius * 1.12, -radius * .66, -radius * .4, -radius * .82);
+      ctx.lineTo(-radius * .18, -radius * .98);
+      ctx.lineTo(radius * .12, -radius * .84);
+      ctx.quadraticCurveTo(radius * .9, -radius * .9, radius, radius * .14);
+      ctx.quadraticCurveTo(radius * .72, radius * .9, 0, radius * .9);
+      ctx.quadraticCurveTo(-radius * .82, radius * .92, -radius * .98, radius * .18);
+    } else {
+      ctx.moveTo(-radius, radius * .18);
+      ctx.bezierCurveTo(-radius * 1.08, -radius * .48, -radius * .58, -radius, 0, -radius * .88);
+      ctx.bezierCurveTo(radius * .55, -radius * 1.14, radius * 1.08, -radius * .48, radius, radius * .2);
+      ctx.bezierCurveTo(radius * .86, radius * .82, radius * .38, radius, 0, radius * .9);
+      ctx.bezierCurveTo(-radius * .55, radius * .98, -radius * 1.05, radius * .68, -radius, radius * .18);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = palette.outline;
+    ctx.lineWidth = enemy.type === 'boss' ? 2.5 : 1.6;
+    ctx.stroke();
+
     if (enemy.type === 'armoured') {
-      for (let i = 0; i < 6; i += 1) {
-        const angle = Math.PI / 3 * i - Math.PI / 6;
-        ctx.lineTo(Math.cos(angle) * enemy.radius, Math.sin(angle) * enemy.radius);
-      }
+      ctx.fillStyle = '#51428e';
+      ctx.beginPath();
+      ctx.moveTo(-radius * .8, -radius * .32);
+      ctx.quadraticCurveTo(-radius * .6, -radius * 1.05, 0, -radius * .92);
+      ctx.quadraticCurveTo(radius * .65, -radius * 1.02, radius * .84, -radius * .3);
+      ctx.lineTo(radius * .42, -radius * .13);
+      ctx.lineTo(0, -radius * .38);
+      ctx.lineTo(-radius * .45, -radius * .12);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = '#d1d7bc';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#d8c8ff';
+      ctx.lineWidth = 1.2;
       ctx.stroke();
-    } else if (enemy.type === 'fast') {
-      ctx.moveTo(-enemy.radius, 0);
-      ctx.lineTo(0, -enemy.radius);
-      ctx.lineTo(enemy.radius + 3, 0);
-      ctx.lineTo(0, enemy.radius);
+      ctx.fillStyle = '#bfaaff';
+      ctx.beginPath();
+      ctx.moveTo(-radius * .5, -radius * .45);
+      ctx.lineTo(-radius * .22, -radius * .8);
+      ctx.lineTo(-radius * .06, -radius * .4);
       ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(radius * .08, -radius * .4);
+      ctx.lineTo(radius * .28, -radius * .82);
+      ctx.lineTo(radius * .58, -radius * .45);
+      ctx.closePath();
+      ctx.fill();
+    } else if (enemy.type === 'boss') {
+      ctx.fillStyle = '#a83261';
+      ctx.beginPath();
+      ctx.moveTo(-radius * .64, -radius * .62);
+      ctx.lineTo(-radius * .56, -radius * 1.28);
+      ctx.lineTo(-radius * .15, -radius * .93);
+      ctx.lineTo(radius * .06, -radius * 1.42);
+      ctx.lineTo(radius * .34, -radius * .94);
+      ctx.lineTo(radius * .72, -radius * 1.2);
+      ctx.lineTo(radius * .62, -radius * .56);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#ffd2e0';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = '#ffe49a';
+      ctx.beginPath();
+      ctx.arc(radius * .06, -radius * .97, radius * .14, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (enemy.type === 'normal') {
+      ctx.fillStyle = '#eaffc4';
+      ctx.beginPath();
+      ctx.arc(-radius * .5, -radius * .35, radius * .12, 0, Math.PI * 2);
+      ctx.arc(radius * .48, -radius * .42, radius * .1, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      ctx.arc(0, 0, enemy.radius, 0, Math.PI * 2);
-      ctx.fill();
-      if (enemy.type === 'boss') {
-        ctx.strokeStyle = '#f2c578';
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
-        ctx.fillStyle = '#ead38a';
-        ctx.font = 'bold 13px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('♛', 0, 4);
-      }
+      ctx.strokeStyle = '#e7ffffaa';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-radius * .55, radius * .35);
+      ctx.lineTo(-radius * 1.55, radius * .9);
+      ctx.moveTo(-radius * .35, radius * .55);
+      ctx.lineTo(-radius * 1.25, radius * 1.3);
+      ctx.stroke();
     }
-    ctx.fillStyle = '#24302d';
+
+    ctx.fillStyle = '#ffffff88';
     ctx.beginPath();
-    ctx.arc(3, -2, Math.max(1.7, enemy.radius * .16), 0, Math.PI * 2);
+    ctx.ellipse(-radius * .38, -radius * .45, radius * .2, radius * .1, -.45, 0, Math.PI * 2);
     ctx.fill();
+    const eyeY = enemy.type === 'boss' ? -radius * .13 : -radius * .08;
+    const eyeX = enemy.type === 'boss' ? radius * .35 : radius * .3;
+    ctx.fillStyle = palette.outline;
+    ctx.beginPath();
+    ctx.ellipse(eyeX - radius * .13, eyeY, radius * .105, radius * .17, 0, 0, Math.PI * 2);
+    ctx.ellipse(eyeX + radius * .17, eyeY - radius * .02, radius * .1, radius * .16, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff9e9';
+    ctx.beginPath();
+    ctx.arc(eyeX - radius * .16, eyeY - radius * .06, Math.max(1, radius * .045), 0, Math.PI * 2);
+    ctx.arc(eyeX + radius * .14, eyeY - radius * .08, Math.max(1, radius * .04), 0, Math.PI * 2);
+    ctx.fill();
+
+    if (enemy.type !== 'fast') {
+      ctx.strokeStyle = palette.outline;
+      ctx.lineWidth = Math.max(1, radius * .055);
+      ctx.beginPath();
+      ctx.moveTo(eyeX - radius * .04, radius * .24);
+      ctx.quadraticCurveTo(eyeX + radius * .12, radius * .34, eyeX + radius * .28, radius * .22);
+      ctx.stroke();
+    }
     ctx.restore();
     const width = enemy.radius * 2.1;
-    const y = enemy.y - enemy.radius - 8;
+    const heightOffset = enemy.type === 'boss' ? enemy.radius * 1.55 : enemy.radius;
+    const y = enemy.y - heightOffset - 8;
     ctx.fillStyle = '#171719';
     ctx.fillRect(enemy.x - width / 2 - 1, y - 1, width + 2, 5);
     ctx.fillStyle = '#64433a';
