@@ -2844,7 +2844,12 @@
           ctx.strokeStyle = ring % 2 ? '#bffcff' : '#55bcd3';
           ctx.lineWidth = 5 - ring * .65;
           ctx.beginPath();
-          ctx.ellipse(0, 0, ringRadiusX - ring * 7, ringRadiusY - ring * 3, ring * .22, 0, Math.PI * 2);
+          ctx.ellipse(
+            0, 0,
+            Math.max(1, ringRadiusX * (1 - ring * .12)),
+            Math.max(1, ringRadiusY * (1 - ring * .12)),
+            ring * .22, 0, Math.PI * 2
+          );
           ctx.stroke();
         }
 
